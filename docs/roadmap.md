@@ -62,13 +62,13 @@ Done:
 - Rename "sessions" to "threads" in the code and the documents
 - Swap tabs with the keyboard
 - Drag tabs to rearrange them
+- Support for other harnesses: Pi, OpenCode, Codex and a custom harness set in the config; you choose the harness in the composer (OpenCode and Codex are not tested)
 
 Open:
 - Fold projects in the sidebar
 - One-key actions when the sidebar has focus, with the prefix `e`
 - A plus button to make a new thread in a project
 - Attach a thread to a project
-- Support for other harnesses: Pi, OpenCode, Codex and a custom harness set in the config; you choose the harness in the composer
 - Support for the kitty image protocol
 
 ## Phase 4: Reach (v2)

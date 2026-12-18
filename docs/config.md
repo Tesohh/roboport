@@ -27,9 +27,15 @@ archive_after = 86400
 [harness.claude]
 command = ["claude"]
 prompt_arg = true
-claude_hooks = true
+kind = "claude"
 continue_args = ["--continue"]
 resume_args = ["--resume", "{id}"]
+
+[harness.pi]
+command = ["pi"]
+kind = "pi"
+continue_args = ["--continue"]
+resume_args = ["--session", "{id}"]
 
 [devvm]
 base_image = "docker.io/library/alpine:3"
@@ -134,7 +140,7 @@ Programs in DevVM threads can never write to your clipboard.
 
 ## [harness.NAME]
 A harness is an agent program that roboport can start.
-roboport has the `claude` harness by default.
+roboport has these harnesses by default: `claude`, `pi`, `codex` and `opencode`.
 Add your own harness, for example:
 
 ```toml
@@ -147,19 +153,57 @@ env = { AIDER_DARK_MODE = "1" }
 | Setting | Default | Meaning |
 |---|---|---|
 | `command` | (required) | the program and its arguments |
+| `kind` | `"generic"` | the program type; it picks the adapter, see [Harness kinds](#harness-kinds) |
 | `prompt_arg` | `true` | add the first prompt as the last argument |
-| `env` | `{}` | extra environment variables |
-| `claude_hooks` | `false` (`true` for `claude`) | add Claude Code hooks that tell roboport about questions, plans and permission prompts |
-| `continue_args` | `[]` (`["--continue"]` for `claude`) | arguments that continue the last conversation; roboport adds them when it restores a saved thread |
-| `resume_args` | `[]` (`["--resume", "{id}"]` for `claude`) | arguments that continue one conversation; roboport puts the conversation id in place of `{id}`. roboport uses them when it knows the id, and uses `continue_args` when it does not |
+| `env` | `{}` | extra environment variables; they replace a variable that the adapter sets |
+| `claude_hooks` | `false` | old name of `kind = "claude"`; it still works |
+| `continue_args` | `[]` | arguments that continue the last conversation; roboport adds them when it restores a saved thread |
+| `resume_args` | `[]` | arguments that continue one conversation; roboport puts the conversation id in place of `{id}`. roboport uses them when it knows the id, and uses `continue_args` when it does not |
 
-With `claude_hooks`, roboport starts the program as `claude --settings '<hooks>'`.
-The `--settings` flag applies to that one process only, so roboport does not change your Claude settings files.
-Each hook only writes a status code to the pane terminal, and makes no permission decision.
-Two of the hooks (`SessionStart` and `UserPromptSubmit`) also write the id of the conversation, so that roboport can restore the exact conversation of a thread.
-A harness with no hooks has no id, so a restore uses `continue_args`.
+Use a harness with `roboport new -H pi`, or select the harness in the composer.
+The composer lists all harnesses of the configuration.
 
-Use a harness with `roboport new -H aider`, or select the harness in the composer.
+### Harness kinds
+A kind is an adapter.
+The adapter makes the program tell roboport why it waits.
+Each adapter changes only the one process that roboport starts, and never your own settings files.
+
+| Kind | What the adapter does | Status |
+|---|---|---|
+| `generic` | nothing | tested |
+| `claude` | starts `claude --settings '<hooks>'`; the hooks tell roboport about questions, plans and permission prompts, and about the conversation id | tested |
+| `pi` | sets `PI_PROGRAM_STATUS=1`, so Pi reports its state with OSC 7501 | tested with Pi 1.5.2 |
+| `codex` | adds `-c tui.notification_method="osc9"` and `-c tui.notification_condition="always"`, so Codex sends a notification when it waits | not tested: no Codex subscription |
+| `opencode` | nothing yet; a plugin for OpenCode is not written | not tested: OpenCode is not installed |
+
+- The `codex` preset continues with `codex resume --last`, and with `codex resume ID`
+- The `opencode` preset has `prompt_arg = false`, because OpenCode takes the prompt in the `--prompt` option
+- The Codex and OpenCode presets come from their documents; check them before you rely on them
+- A thread with no hooks shows the status that roboport guesses from the title, the progress and the bell
+
+### Status codes
+A harness (or a hook) tells roboport its state with a code that it writes to the pane terminal.
+roboport reads two codes:
+
+| Code | Use |
+|---|---|
+| OSC 7701, `roboport;KIND` | the code of roboport; `KIND` is `question`, `plan`, `permission`, `clear` or `session=ID` |
+| OSC 7501, `state=...` | the Program Status Protocol, which Pi writes |
+
+For OSC 7501, `state=blocked` with `kind=question` is a question, and with `kind=permission` or `kind=auth` it is a permission wait.
+Other `blocked` states are a wait with no known reason.
+The states `working`, `idle`, `done` and `error` clear a wait.
+
+```mermaid
+flowchart LR
+    h["harness"] --> a["adapter (kind)"]
+    a -->|"hooks, env or arguments"| p["program"]
+    p -->|"OSC 7701 or OSC 7501"| t["pane terminal"]
+    t --> s["thread status icon"]
+```
+
+A custom harness can write one of these codes itself, with `kind = "generic"`:
+`printf '\033]7701;roboport;question\007' > "$ROBOPORT_TTY"`.
 
 ## [devvm]
 | Setting | Default | Meaning |

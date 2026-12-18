@@ -43,7 +43,7 @@ The sidebar:
 - `✓` (green): the program stopped with exit code 0
 - `✗` (red): the program stopped with an error
 
-The orange and blue icons need the Claude Code hooks of the `claude` harness (see `claude_hooks` in the [configuration](config.md)).
+The orange and blue icons need the adapter of the harness (see [harness kinds](config.md#harness-kinds)). The `claude` and `pi` harnesses have one.
 Other agents show the yellow icon.
 
 Idle threads that have had no activity for 1 hour go into a "N more..." line at the bottom of their project.
@@ -265,7 +265,7 @@ Open the composer with the prefix key and `c`.
 
 The composer has 5 fields:
 - **Prompt**: the first message for the agent; leave the field empty to start the agent with no prompt
-- **Harness**: the agent program, for example `claude`, or `shell` for a plain shell
+- **Harness**: the agent program, for example `claude`, `pi`, `codex`, `opencode` or a harness of your configuration, or `shell` for a plain shell
 - **Isolation**: `naked` (on your machine) or `devvm` (in a VM)
 - **Dir**: the working folder; the default is the current folder
 - **Name**: the thread name; the default comes from the first words of the prompt, and later from the agent title
