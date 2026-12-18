@@ -241,7 +241,10 @@ pub struct Harness {
     pub prompt_arg: bool,
     #[serde(default)]
     pub env: BTreeMap<String, String>,
-    /// Add Claude Code hooks that report questions, plans and permission prompts
+    /// Which program the harness is; it picks the adapter that reports questions, plans and permission prompts
+    #[serde(default)]
+    pub kind: HarnessKind,
+    /// Old name of `kind = "claude"`
     #[serde(default)]
     pub claude_hooks: bool,
     /// Extra arguments that continue the last conversation in the folder; empty starts fresh
@@ -250,6 +253,29 @@ pub struct Harness {
     /// Extra arguments that continue one conversation; `{id}` is the conversation id. Empty: not possible
     #[serde(default)]
     pub resume_args: Vec<String>,
+}
+
+/// The program of a harness. It picks the adapter that adds hooks, a plugin or an extension
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum HarnessKind {
+    /// No adapter; the program can write OSC 7701 itself
+    #[default]
+    Generic,
+    Claude,
+    Pi,
+    Codex,
+    Opencode,
+}
+
+impl Harness {
+    /// The kind, with the old `claude_hooks` flag mapped to `claude`
+    pub fn effective_kind(&self) -> HarnessKind {
+        match self.kind {
+            HarnessKind::Generic if self.claude_hooks => HarnessKind::Claude,
+            k => k,
+        }
+    }
 }
 
 fn yes() -> bool {
@@ -288,7 +314,8 @@ impl Default for Config {
                 command: vec!["claude".into()],
                 prompt_arg: true,
                 env: BTreeMap::new(),
-                claude_hooks: true,
+                kind: HarnessKind::Claude,
+                claude_hooks: false,
                 continue_args: vec!["--continue".into()],
                 resume_args: vec!["--resume".into(), "{id}".into()],
             },
@@ -379,6 +406,16 @@ mod tests {
     fn set_title_can_be_turned_off() {
         let c = Config::parse("[ui]\nset_title = false\n").unwrap();
         assert!(!c.ui.set_title);
+    }
+
+    #[test]
+    fn kind_defaults_to_generic_and_the_old_flag_means_claude() {
+        let c: Config = toml::from_str("[harness.a]\ncommand = [\"a\"]\n[harness.b]\ncommand = [\"b\"]\nclaude_hooks = true\n[harness.c]\ncommand = [\"c\"]\nkind = \"pi\"\n").unwrap();
+        assert_eq!(c.harness["a"].effective_kind(), HarnessKind::Generic);
+        assert_eq!(c.harness["b"].effective_kind(), HarnessKind::Claude);
+        assert_eq!(c.harness["c"].effective_kind(), HarnessKind::Pi);
+        assert_eq!(Config::default().harness["claude"].effective_kind(), HarnessKind::Claude);
+        assert!(toml::from_str::<Config>("[harness.a]\ncommand = [\"a\"]\nkind = \"nope\"\n").is_err());
     }
 
     #[test]

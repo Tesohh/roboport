@@ -24,7 +24,7 @@ impl Runner {
     pub(super) fn resolve_harness(&self, name: &str, prompt: Option<&str>, resume: Resume) -> Result<Resolved> {
         let h = self.config.harness.get(name).with_context(|| format!("unknown harness '{name}'"))?;
         let mut argv = h.command.clone();
-        if h.claude_hooks {
+        if h.effective_kind() == roboport_core::config::HarnessKind::Claude {
             argv = crate::claude_hooks::wrap(argv);
         }
         match resume {
