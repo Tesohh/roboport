@@ -34,7 +34,9 @@ impl Runner {
         {
             argv.push(p.to_string());
         }
-        let env = h.env.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        // The adapter sets its variables first, so a variable in the config wins
+        let mut env = crate::adapters::env(h.effective_kind());
+        env.extend(h.env.iter().map(|(k, v)| (k.clone(), v.clone())));
         Ok((argv, env, false))
     }
 

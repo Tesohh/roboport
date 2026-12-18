@@ -320,6 +320,25 @@ impl Default for Config {
                 resume_args: vec!["--resume".into(), "{id}".into()],
             },
         );
+        let preset = |command: &[&str], kind, prompt_arg, continue_args: &[&str], resume_args: &[&str]| Harness {
+            command: command.iter().map(|s| s.to_string()).collect(),
+            prompt_arg,
+            env: BTreeMap::new(),
+            kind,
+            claude_hooks: false,
+            continue_args: continue_args.iter().map(|s| s.to_string()).collect(),
+            resume_args: resume_args.iter().map(|s| s.to_string()).collect(),
+        };
+        harness.insert("pi".into(), preset(&["pi"], HarnessKind::Pi, true, &["--continue"], &["--session", "{id}"]));
+        harness.insert(
+            "codex".into(),
+            preset(&["codex"], HarnessKind::Codex, true, &["resume", "--last"], &["resume", "{id}"]),
+        );
+        // The OpenCode prompt is the --prompt option, not a positional argument, so roboport adds no prompt
+        harness.insert(
+            "opencode".into(),
+            preset(&["opencode"], HarnessKind::Opencode, false, &["--continue"], &["--session", "{id}"]),
+        );
         Self {
             ui: Ui::default(),
             runner: Runner::default(),
@@ -415,6 +434,10 @@ mod tests {
         assert_eq!(c.harness["b"].effective_kind(), HarnessKind::Claude);
         assert_eq!(c.harness["c"].effective_kind(), HarnessKind::Pi);
         assert_eq!(Config::default().harness["claude"].effective_kind(), HarnessKind::Claude);
+        let d = Config::default();
+        assert_eq!(d.harness["pi"].effective_kind(), HarnessKind::Pi);
+        assert_eq!(d.harness["codex"].resume_args, ["resume", "{id}"]);
+        assert!(!d.harness["opencode"].prompt_arg);
         assert!(toml::from_str::<Config>("[harness.a]\ncommand = [\"a\"]\nkind = \"nope\"\n").is_err());
     }
 

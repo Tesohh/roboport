@@ -152,8 +152,25 @@ fn parse(text: &str) -> Option<OscEvent> {
             })
         }
         "7701" => rest.strip_prefix("roboport;").map(|k| OscEvent::Wait(k.to_owned())),
+        "7501" => parse_program_status(rest),
         _ => None,
     }
+}
+
+/// Program Status Protocol, for example `state=blocked:app=pi:kind=question:msg=BASE64`.
+/// It becomes the same event as OSC 7701, so one status path serves both
+fn parse_program_status(rest: &str) -> Option<OscEvent> {
+    let field = |name: &str| rest.split(':').find_map(|f| f.strip_prefix(name)?.strip_prefix('='));
+    let kind = match field("state")? {
+        "blocked" => match field("kind") {
+            Some("question") => "question",
+            Some("permission" | "auth") => "permission",
+            _ => "waiting",
+        },
+        "working" | "idle" | "done" | "error" => "clear",
+        _ => return None,
+    };
+    Some(OscEvent::Wait(kind.to_owned()))
 }
 
 #[cfg(test)]
@@ -186,6 +203,18 @@ mod tests {
     fn progress_split_across_reads() {
         assert_eq!(scan(&[b"\x1b]9;", b"4;3;", b"0\x07"]), vec![OscEvent::Progress(3)]);
         assert_eq!(scan(&[b"\x1b]9;4;0\x1b", b"\\"]), vec![OscEvent::Progress(0)]);
+    }
+
+    #[test]
+    fn program_status_maps_to_wait_events() {
+        let wait = |k: &str| vec![OscEvent::Wait(k.into())];
+        assert_eq!(scan(&[b"\x1b]7501;state=blocked:app=pi:kind=question:msg=aGk=\x1b\\"]), wait("question"));
+        assert_eq!(scan(&[b"\x1b]7501;state=blocked:kind=auth\x07"]), wait("permission"));
+        assert_eq!(scan(&[b"\x1b]7501;state=blocked\x07"]), wait("waiting"));
+        assert_eq!(scan(&[b"\x1b]7501;state=working:app=pi\x07"]), wait("clear"));
+        assert_eq!(scan(&[b"\x1b]7501;state=done\x07"]), wait("clear"));
+        // The support query and unknown states are ignored
+        assert!(scan(&[b"\x1b]7501;?\x1b\\\x1b]7501;state=other\x07"]).is_empty());
     }
 
     #[test]

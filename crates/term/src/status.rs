@@ -64,6 +64,11 @@ impl StatusTracker {
             "question" => AgentStatus::Question,
             "plan" => AgentStatus::Plan,
             "permission" => AgentStatus::Permission,
+            // The reason is not known, but the agent waits
+            "waiting" => {
+                self.on_attention();
+                return;
+            }
             "clear" if self.status.is_waiting() => {
                 self.status = AgentStatus::Idle;
                 self.settle();
